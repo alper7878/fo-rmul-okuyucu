@@ -10,10 +10,17 @@
 import { oku, yukle } from "./formul-okuyucu.js";
 addEventListener("message", async (e) => {
   const { tip, id, resim } = e.data || {};
-  if (tip !== "formul-oku" || !(resim instanceof Blob)) return;
   const cevap = (v) => e.source.postMessage({ tip: "formul-okuyucu", id, ...v }, e.origin === "null" ? "*" : e.origin);
+  const ilerle = (p) => { if (p.status === "progress" && p.total) cevap({ durum: "iniyor", yuzde: Math.round((p.loaded / p.total) * 100), dosya: p.file }); };
+  // Tanı: cihaz bilgisi ve model önbellekte mi
+  if (tip === "durum-sor") {
+    let onbellek = false; try { onbellek = (await caches.keys()).some((k) => /transformers/i.test(k)); } catch {}
+    return cevap({ durum: "bilgi", webgpu: !!navigator.gpu, onbellek, wasm: typeof WebAssembly === "object" });
+  }
+  // Modeli önceden indir (fotoğraf beklemeden)
+  if (tip === "on-yukle") { try { cevap({ durum: "yukleniyor" }); await yukle(ilerle); cevap({ durum: "yuklendi" }); } catch (err) { cevap({ durum: "hata", hata: String(err && err.message || err) }); } return; }
+  if (tip !== "formul-oku" || !(resim instanceof Blob)) return;
   try {
-    const ilerle = (p) => { if (p.status === "progress" && p.total) cevap({ durum: "iniyor", yuzde: Math.round((p.loaded / p.total) * 100), dosya: p.file }); };
     cevap({ durum: "yukleniyor" });
     await yukle(ilerle);
     cevap({ durum: "okunuyor" });
