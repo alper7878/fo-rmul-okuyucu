@@ -7,13 +7,17 @@
      bu sayfa formülü cihazda okur ve yalnız LaTeX metnini geri gönderir. -->
 <p>Formül Okuyucu · AGPL-3.0 · model: alephpi/FormulaNet (Texo) · <a href="https://github.com/alper7878/fo-rmul-okuyucu">kaynak kod</a></p>
 <script type="module">
-import { oku } from "./formul-okuyucu.js";
+import { oku, yukle } from "./formul-okuyucu.js";
 addEventListener("message", async (e) => {
   const { tip, id, resim } = e.data || {};
   if (tip !== "formul-oku" || !(resim instanceof Blob)) return;
   const cevap = (v) => e.source.postMessage({ tip: "formul-okuyucu", id, ...v }, e.origin === "null" ? "*" : e.origin);
   try {
-    const latex = await oku(resim, (p) => { if (p.status === "progress" && p.total) cevap({ durum: "iniyor", yuzde: Math.round((p.loaded / p.total) * 100), dosya: p.file }); });
+    const ilerle = (p) => { if (p.status === "progress" && p.total) cevap({ durum: "iniyor", yuzde: Math.round((p.loaded / p.total) * 100), dosya: p.file }); };
+    cevap({ durum: "yukleniyor" });
+    await yukle(ilerle);
+    cevap({ durum: "okunuyor" });
+    const latex = await oku(resim, ilerle);
     cevap({ durum: "tamam", latex });
   } catch (err) { cevap({ durum: "hata", hata: String(err && err.message || err) }); }
 });
